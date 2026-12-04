@@ -1,13 +1,13 @@
 import { useState, type FormEvent } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
-import { useAuthStore, DEMO_CREDENTIALS } from "@/store/auth";
+import { useAuthStore } from "@/store/auth";
 
 export function LoginPage() {
   const navigate = useNavigate();
   const isLoggedIn = useAuthStore((s) => s.isLoggedIn);
   const login = useAuthStore((s) => s.login);
-  const [email, setEmail] = useState(DEMO_CREDENTIALS.email);
-  const [password, setPassword] = useState(DEMO_CREDENTIALS.password);
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
@@ -64,10 +64,6 @@ export function LoginPage() {
             {submitting ? "Logging in…" : "Login"}
           </button>
         </form>
-
-        <p className="mt-6 text-center text-xs text-muted">
-          Demo credentials: {DEMO_CREDENTIALS.email} / {DEMO_CREDENTIALS.password}
-        </p>
       </div>
     </div>
   );

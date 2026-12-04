@@ -2,8 +2,6 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { api, ApiError, setToken } from "@/lib/api";
 
-export const DEMO_CREDENTIALS = { email: "admin@lmbshoes.com", password: "admin123" };
-
 type LoginResponse = {
   token: string;
   admin: { id: number; email: string; name: string };

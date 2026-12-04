@@ -39,7 +39,7 @@ export function Sidebar() {
 
       <div className="border-t border-white/10 p-3">
         <a
-          href="http://localhost:3001"
+          href="http://localhost:3000"
           target="_blank"
           rel="noopener noreferrer"
           className="flex items-center gap-3 px-3 py-2.5 text-sm text-muted hover:bg-white/[0.04] hover:text-foreground"

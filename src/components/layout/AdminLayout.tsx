@@ -50,7 +50,7 @@ function MobileSidebar({ open, onClose }: { open: boolean; onClose: () => void }
             </NavLink>
           ))}
           <a
-            href="http://localhost:3001"
+            href="http://localhost:3000"
             target="_blank"
             rel="noopener noreferrer"
             className="flex items-center gap-3 px-3 py-2.5 text-sm text-muted hover:bg-white/[0.04] hover:text-foreground"

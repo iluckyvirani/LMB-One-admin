@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   ResponsiveContainer,
@@ -8,61 +9,133 @@ import {
   CartesianGrid,
   Tooltip,
 } from "recharts";
-import { IndianRupee, Package, ShoppingBag, Users, AlertTriangle } from "lucide-react";
+import { IndianRupee, Package, ShoppingBag, Users, AlertTriangle, RefreshCw } from "lucide-react";
+import { api } from "@/lib/api";
 import { useProductStore } from "@/store/products";
 import { useOrderStore } from "@/store/orders";
 import { useCustomerStore } from "@/store/customers";
 import { StatCard } from "@/components/ui/StatCard";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { formatINR, formatDate } from "@/lib/format";
+import type { OrderStatus } from "@/lib/types";
+
+type DashboardStats = {
+  totalRevenue: number;
+  orderCount: number;
+  totalProducts: number;
+  totalCustomers: number;
+  lowStockCount: number;
+  outOfStockCount: number;
+  ordersByStatus: Record<string, number>;
+  dailyRevenue: { day: string; revenue: number }[];
+  recentOrders: {
+    id: string;
+    customerName: string;
+    status: string;
+    total: number;
+    createdAt: string;
+  }[];
+  topProducts: {
+    id: string;
+    title: string;
+    image?: string;
+    unitsSold: number;
+  }[];
+};
 
 export function DashboardPage() {
   const products = useProductStore((s) => s.products);
   const orders = useOrderStore((s) => s.orders);
   const customers = useCustomerStore((s) => s.customers);
 
-  const revenue = orders
+  const [stats, setStats] = useState<DashboardStats | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  async function loadDashboardStats() {
+    setLoading(true);
+    try {
+      const data = await api.get<DashboardStats>("/admin/dashboard/stats");
+      setStats(data);
+    } catch (err) {
+      console.error("Failed to fetch dashboard stats:", err);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    loadDashboardStats();
+  }, []);
+
+  const revenue = stats ? stats.totalRevenue : orders
     .filter((o) => o.status !== "cancelled")
     .reduce((sum, o) => sum + o.total, 0);
-  const lowStock = products.filter((p) => p.stock > 0 && p.stock < 10).length;
-  const outOfStock = products.filter((p) => p.stock === 0).length;
 
-  const chartData = Array.from({ length: 10 }, (_, i) => {
-    const day = 9 - i;
-    const d = new Date();
-    d.setDate(d.getDate() - day);
-    const label = d.toLocaleDateString("en-IN", { day: "numeric", month: "short" });
-    const dayOrders = orders.filter((o) => {
-      const od = new Date(o.createdAt);
-      return od.toDateString() === d.toDateString();
-    });
-    return {
-      day: label,
-      revenue: dayOrders.reduce((sum, o) => sum + o.total, 0),
-    };
-  });
+  const orderCount = stats ? stats.orderCount : orders.length;
+  const productCount = stats ? stats.totalProducts : products.length;
+  const customerCount = stats ? stats.totalCustomers : customers.length;
+  const lowStock = stats ? stats.lowStockCount : products.filter((p) => p.stock > 0 && p.stock < 10).length;
+  const outOfStock = stats ? stats.outOfStockCount : products.filter((p) => p.stock === 0).length;
 
-  const recentOrders = [...orders]
-    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
-    .slice(0, 5);
+  const chartData = stats?.dailyRevenue?.length
+    ? stats.dailyRevenue.map((d) => ({
+        day: new Date(d.day).toLocaleDateString("en-IN", { day: "numeric", month: "short" }),
+        revenue: d.revenue,
+      }))
+    : Array.from({ length: 10 }, (_, i) => {
+        const day = 9 - i;
+        const d = new Date();
+        d.setDate(d.getDate() - day);
+        const label = d.toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+        const dayOrders = orders.filter((o) => {
+          const od = new Date(o.createdAt);
+          return od.toDateString() === d.toDateString();
+        });
+        return {
+          day: label,
+          revenue: dayOrders.reduce((sum, o) => sum + o.total, 0),
+        };
+      });
+
+  const recentOrders = stats?.recentOrders?.length
+    ? stats.recentOrders
+    : [...orders]
+        .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+        .slice(0, 5);
+
+  const newOrdersCount = stats
+    ? stats.ordersByStatus?.ordered ?? 0
+    : orders.filter((o) => o.status === "ordered").length;
 
   return (
     <div className="p-4 sm:p-6 lg:p-8">
-      <h1 className="font-heading text-2xl text-foreground sm:text-3xl">Dashboard</h1>
-      <p className="mt-1 text-sm text-muted">
-        Welcome back — here&apos;s what&apos;s happening with your store.
-      </p>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="font-heading text-2xl text-foreground sm:text-3xl">Dashboard</h1>
+          <p className="mt-1 text-sm text-muted">
+            Live store metrics and real-time operational overview.
+          </p>
+        </div>
+        <button
+          onClick={loadDashboardStats}
+          disabled={loading}
+          className="flex items-center gap-2 border border-white/15 px-3 py-1.5 text-xs text-muted hover:border-gold/40 hover:text-gold"
+        >
+          <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin text-gold" : ""}`} />
+          Refresh Stats
+        </button>
+      </div>
 
       <div className="mt-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <StatCard label="Revenue" value={formatINR(revenue)} Icon={IndianRupee} />
+        <StatCard label="Total Revenue" value={formatINR(revenue)} Icon={IndianRupee} />
         <StatCard
-          label="Orders"
-          value={String(orders.length)}
+          label="Total Orders"
+          value={String(orderCount)}
           Icon={ShoppingBag}
-          hint={`${orders.filter((o) => o.status === "ordered").length} new`}
+          hint={`${newOrdersCount} pending`}
         />
-        <StatCard label="Products" value={String(products.length)} Icon={Package} />
-        <StatCard label="Customers" value={String(customers.length)} Icon={Users} />
+        <StatCard label="Active Products" value={String(productCount)} Icon={Package} />
+        <StatCard label="Registered Customers" value={String(customerCount)} Icon={Users} />
       </div>
 
       {(lowStock > 0 || outOfStock > 0) && (
@@ -147,7 +220,7 @@ export function DashboardPage() {
                     <span className="block font-[family-name:var(--font-poppins)] text-gold">
                       {formatINR(o.total)}
                     </span>
-                    <StatusBadge status={o.status} />
+                    <StatusBadge status={o.status as OrderStatus} />
                   </span>
                 </Link>
               </li>
